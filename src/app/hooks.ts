@@ -54,6 +54,12 @@ export function useTags(notes: Note[]): TagStat[] {
   }, [notes, meta]);
 }
 
+/** 有待處理衝突的筆記 ID */
+export function useConflictNoteIds(): Set<string> {
+  const rows = useLiveQuery(() => db.conflicts.toArray(), []);
+  return useMemo(() => new Set((rows ?? []).map((r) => r.noteId)), [rows]);
+}
+
 export function useTagColors(): Map<string, string | null> {
   const meta = useMeta();
   return useMemo(

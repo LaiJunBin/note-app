@@ -56,8 +56,10 @@ export function restoreNote(id: string) {
 
 /** 永久刪除：本機移除，已同步過的檔案記錄到 pendingDeletes，下次同步時從 repo 刪除 */
 export async function deleteForever(ids: string[]): Promise<void> {
-  await db.transaction('rw', db.notes, db.pendingDeletes, async () => {
+  await db.transaction('rw', db.notes, db.pendingDeletes, db.conflicts, async () => {
     for (const id of ids) {
+      // 使用者主動刪除，這篇的衝突也一併移除
+      await db.conflicts.where('noteId').equals(id).delete();
       const cur = await db.notes.get(id);
       if (!cur) continue;
       if (cur.remoteSha) await db.pendingDeletes.put({ path: cur.path });

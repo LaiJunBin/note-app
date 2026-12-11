@@ -110,3 +110,13 @@ export interface SyncStateRow {
 
 export type SortKey = 'updated' | 'created' | 'title';
 export type View = 'notes' | 'trash' | 'calendar' | 'templates';
+
+/** 同步衝突：兩台裝置都改了同一篇筆記。筆記本身已更新成 GitHub 上的版本，這裡保存這台裝置的版本，等使用者選擇 */
+export interface ConflictRow {
+  id: string;
+  noteId: string;
+  /** 這台裝置在衝突當下的版本 */
+  local: Pick<Note, 'title' | 'content' | 'category' | 'tags' | 'color' | 'pinned' | 'updated'>;
+  /** 發生衝突的時間 */
+  created: string;
+}

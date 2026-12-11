@@ -14,6 +14,7 @@ import { EditorPane } from '../features/editor/EditorPane';
 import { CommandPalette } from '../features/CommandPalette';
 import { SettingsDialog } from '../features/SettingsDialog';
 import { HistoryDialog } from '../features/HistoryDialog';
+import { ConflictDialog } from '../features/ConflictDialog';
 
 function useGlobalShortcuts() {
   const createNote = useCreateNote();
@@ -119,6 +120,7 @@ export function App() {
       <CommandPalette />
       <SettingsDialog />
       <HistoryDialog />
+      <ConflictDialog />
       <DialogHost />
       <Toasts />
       <UpdatePrompt />

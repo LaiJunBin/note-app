@@ -3,7 +3,8 @@ import { db, getSetting, setSetting } from '../db';
 import { setAssetDownloader } from '../data/assets';
 import { flushPendingEdits, onLocalChange } from '../data/changes';
 import i18n from '../i18n';
-import { toast } from '../store/toast';
+import { toast, useToasts } from '../store/toast';
+import { useUI } from '../store/ui';
 import type { GitHubConfig } from '../types';
 import { downloadAsset, getSyncRow, resetSyncState, runSync } from './engine';
 import { DEFAULT_API_BASE, GitHubClient, GitHubError } from './github';
@@ -120,11 +121,7 @@ export function syncNow(): Promise<void> {
     try {
       await flushPendingEdits();
       const deviceName = await getSetting('deviceName', defaultDeviceName());
-      const res = await runSync(db, c, {
-        deviceName,
-        conflictSuffix: i18n.t('note.conflictSuffix'),
-        untitled: i18n.t('common.untitled'),
-      });
+      const res = await runSync(db, c, { deviceName });
       const row = await getSyncRow(db);
       useSyncStatus.setState({
         phase: 'idle',
@@ -134,9 +131,12 @@ export function syncNow(): Promise<void> {
         tokenExpiresAt: res.tokenExpiresAt ?? row.tokenExpiresAt,
       });
       if (res.conflicts.length) {
-        toast(i18n.t('sync.conflicts', { count: res.conflicts.length }), {
+        const first = res.conflicts[0];
+        dismissConflictToast();
+        conflictToastId = toast(i18n.t('sync.conflicts', { count: res.conflicts.length }), {
           kind: 'warning',
-          duration: 10_000,
+          duration: 15_000,
+          action: { label: i18n.t('conflict.review'), run: () => openConflict(first) },
         });
       }
     } catch (e) {
@@ -185,4 +185,18 @@ export function startSyncScheduler(): () => void {
     clearTimeout(idleTimer);
     off();
   };
+}
+
+let conflictToastId: number | null = null;
+
+/** 關掉「有衝突」的提示（打開衝突比較時呼叫，避免擋住按鈕） */
+export function dismissConflictToast() {
+  if (conflictToastId !== null) useToasts.getState().dismiss(conflictToastId);
+  conflictToastId = null;
+}
+
+/** 打開某篇筆記並顯示衝突比較（使用 # 網址路由，所以直接改 hash） */
+export function openConflict(noteId: string) {
+  window.location.hash = `#/note/${noteId}`;
+  useUI.getState().set({ conflictNoteId: noteId, sidebarOpen: false });
 }

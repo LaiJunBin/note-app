@@ -1,8 +1,8 @@
 import type { NoteDB } from '../db';
 import { base64ToBytes, base64ToUtf8, blobToBase64, mimeFromExt, utf8ToBase64 } from '../lib/files';
-import { idFromPath, notePath, parseNoteFile, serializeNoteFile } from '../lib/frontmatter';
+import { idFromPath, parseNoteFile, serializeNoteFile } from '../lib/frontmatter';
 import { newId } from '../lib/id';
-import { assetRefs, deriveTitle } from '../lib/note';
+import { assetRefs } from '../lib/note';
 import { daysBetween, nowIso } from '../lib/time';
 import type { Asset, MetaRow, Note, SyncStateRow } from '../types';
 import { GitHubError, type GitHubClient, type NewTreeEntry } from './github';
@@ -12,9 +12,6 @@ export const TRASH_RETENTION_DAYS = 30;
 
 export interface SyncOptions {
   deviceName: string;
-  /** 衝突副本標題後綴，例如「（衝突副本）」 */
-  conflictSuffix: string;
-  untitled: string;
   now?: () => string;
 }
 
@@ -22,7 +19,7 @@ export interface SyncResult {
   pulled: number;
   pushed: number;
   deleted: number;
-  /** 產生的衝突副本筆記 ID */
+  /** 發生衝突的筆記 ID（這台裝置的版本存在 conflicts 資料表，等使用者選擇） */
   conflicts: string[];
   commitSha: string | null;
   tokenExpiresAt: string | null;
@@ -154,7 +151,7 @@ async function pull(
     const file = { ...parseNoteFile(text, idFromPath(path)), id: idFromPath(path) };
 
     // 下載完才開交易，並重新讀取本機資料，避免覆蓋同步期間的新修改
-    await db.transaction('rw', db.notes, async () => {
+    await db.transaction('rw', db.notes, db.conflicts, async () => {
       const local = await db.notes.where('path').equals(path).first();
       const incoming: Note = {
         ...file,
@@ -179,22 +176,24 @@ async function pull(
         await db.notes.update(local.id, { remoteSha: sha, dirty: 0 });
         return;
       }
-      // 衝突：遠端版本保留原 ID，本機版本另存成衝突副本
-      const copyId = newId();
-      const baseTitle = local.title.trim() || deriveTitle(local.content) || opts.untitled;
-      await db.notes.put({
-        ...local,
-        id: copyId,
-        path: notePath(local.kind, copyId),
-        title: `${baseTitle} ${opts.conflictSuffix}`,
-        updated: now(),
-        remoteSha: null,
-        dirty: 1,
-        rev: 1,
+      // 衝突：筆記先更新成 GitHub 上的版本，這台裝置的版本另外保存，等使用者比較後選擇
+      await db.conflicts.put({
+        id: newId(),
+        noteId: local.id,
+        local: {
+          title: local.title,
+          content: local.content,
+          category: local.category,
+          tags: local.tags,
+          color: local.color,
+          pinned: local.pinned,
+          updated: local.updated,
+        },
+        created: now(),
       });
       await db.notes.put(incoming);
       result.pulled++;
-      result.conflicts.push(copyId);
+      result.conflicts.push(local.id);
     });
   }
 
@@ -387,7 +386,7 @@ async function push(
   return commitSha;
 }
 
-/** 更換 repo 時重設同步狀態：所有本機資料視為尚未同步，下次同步時與遠端比對（內容相同不會產生衝突副本） */
+/** 更換 repo 時重設同步狀態：所有本機資料視為尚未同步，下次同步時與遠端比對（內容相同不會被當成衝突） */
 export async function resetSyncState(db: NoteDB): Promise<void> {
   await db.transaction(
     'rw',

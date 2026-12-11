@@ -375,7 +375,7 @@ test('Note APP 操作示範', async ({ page, context }, testInfo) => {
   await pause(2200);
 
   // ───────────────────────── 衝突 ─────────────────────────
-  await caption('兩台裝置同時修改同一篇：不會互相覆蓋，另存成「衝突副本」');
+  await caption('兩台裝置同時修改同一篇：不會互相覆蓋，用類似 git diff 的比較讓你選擇');
   await click(desk.getByTestId('editor'));
   await page.keyboard.press('ControlOrMeta+End');
   await type('\n電腦：報價已確認', 40);
@@ -389,10 +389,25 @@ test('Note APP 操作示範', async ({ page, context }, testInfo) => {
   await click(phone.getByTestId('back'));
   await click(phone.getByTestId('open-sidebar'));
   await click(phone.getByTestId('sync-status'));
-  await expect(phone.getByText('已另存為「衝突副本」')).toBeVisible({ timeout: 20_000 });
-  await pause(1500);
+  await expect(phone.getByText('請選擇要保留的版本').first()).toBeVisible({ timeout: 20_000 });
+  await pause(1200);
+  await click(phone.getByTestId('nav-conflicts'));
+  await pause(2500);
+  await phone
+    .getByTestId('conflict-diff')
+    .evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }));
+  await pause(1800);
+  await caption('選擇「保留這台裝置的版本」、「保留 GitHub 上的版本」或「兩份都保留」');
+  await click(phone.getByTestId('keep-local'));
+  await pause(1200);
+  await click(phone.getByTestId('back'));
+  await click(phone.getByTestId('open-sidebar'));
+  await click(phone.getByTestId('sync-status'));
+  await expect(phone.getByTestId('sync-status')).toContainText('已同步', { timeout: 20_000 });
   await click(phone.getByTestId('nav-all'));
-  await pause(2000);
+  await click(desk.getByTestId('sync-status'));
+  await expect(desk.getByTestId('sync-status')).toContainText('已同步', { timeout: 20_000 });
+  await pause(1800);
 
   // ───────────────────────── 版本歷史 ─────────────────────────
   await caption('版本歷史：每次同步就是一個 git commit，可以比較差異並還原');

@@ -42,6 +42,7 @@ body {
   overscroll-behavior: none;
 }
 
+/* 注意：safe-top / safe-bottom 會覆蓋同一個元素上的 pt-* / pb-*，需要額外間距時請放在內層元素 */
 .safe-top {
   padding-top: env(safe-area-inset-top);
 }

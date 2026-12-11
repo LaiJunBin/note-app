@@ -21,6 +21,7 @@ import {
   Download,
   FileCode2,
   FileStack,
+  GitCompareArrows,
   Heading1,
   Heading2,
   Heading3,
@@ -45,7 +46,7 @@ import {
   Link as LinkIcon,
   Camera,
 } from 'lucide-react';
-import { useAllNotes, useTags } from '../../app/hooks';
+import { useAllNotes, useConflictNoteIds, useTags } from '../../app/hooks';
 import { addAttachment, AttachmentTooLargeError } from '../../data/assets';
 import { registerFlusher } from '../../data/changes';
 import {
@@ -254,6 +255,7 @@ export function EditorPane({ note }: { note: Note }) {
   const allNotes = useAllNotes();
   const allTags = useTags(allNotes).map((x) => x.name);
   const readOnly = !!note.deleted;
+  const hasConflict = useConflictNoteIds().has(note.id);
 
   const [view, setView] = useState<EditorView | null>(null);
   const [draft, setDraft] = useState(note.content);
@@ -663,6 +665,24 @@ export function EditorPane({ note }: { note: Note }) {
           )}
         </div>
       </div>
+
+      {hasConflict && (
+        <div
+          className="flex items-center gap-3 bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+          data-testid="conflict-banner"
+        >
+          <GitCompareArrows size={15} className="shrink-0" />
+          <span className="flex-1">{t('conflict.banner')}</span>
+          <button
+            type="button"
+            className="shrink-0 font-medium underline"
+            onClick={() => (void flush(), ui.set({ conflictNoteId: note.id }))}
+            data-testid="open-conflict"
+          >
+            {t('conflict.review')}
+          </button>
+        </div>
+      )}
 
       {readOnly && (
         <div className="flex items-center gap-3 bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">

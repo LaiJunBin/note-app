@@ -8,6 +8,7 @@ import {
   ChevronRight,
   CloudOff,
   FilePlus2,
+  GitCompareArrows,
   FileStack,
   Filter,
   Menu,
@@ -19,7 +20,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useTagColors, useVisibleNotes } from '../app/hooks';
+import { useConflictNoteIds, useTagColors, useVisibleNotes } from '../app/hooks';
 import { db } from '../db';
 import { flushPendingEdits } from '../data/changes';
 import { addSavedFilter, categoryPath } from '../data/meta';
@@ -76,6 +77,7 @@ function NoteListItem({
   tagColors,
   query,
   onOpen,
+  hasConflict,
 }: {
   note: Note;
   active: boolean;
@@ -83,6 +85,7 @@ function NoteListItem({
   tagColors: Map<string, string | null>;
   query: string;
   onOpen: () => void;
+  hasConflict: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const { sort } = useUI();
@@ -116,6 +119,11 @@ function NoteListItem({
           {displayTitle(note, t('common.untitled'))}
         </span>
         {note.pinned && <Pin size={13} className="shrink-0 fill-amber-400 text-amber-500" />}
+        {hasConflict && (
+          <span title={t('conflict.banner')} data-testid="conflict-badge" className="shrink-0">
+            <GitCompareArrows size={13} className="text-amber-500" />
+          </span>
+        )}
         {hasAttachments(note.content) && <Paperclip size={12} className="shrink-0 text-gray-400" />}
         {note.dirty === 1 && useSyncStatus.getState().configured && (
           <span
@@ -569,6 +577,7 @@ export function NoteList() {
   const ui = useUI();
   const { notes, all, categories } = useVisibleNotes();
   const tagColors = useTagColors();
+  const conflictIds = useConflictNoteIds();
   const sync = useSyncStatus();
   const filterCount = activeFilterCount(ui.filters);
   const templates = all.filter((n) => n.kind === 'template' && !n.deleted);
@@ -756,6 +765,7 @@ export function NoteList() {
               categories={categories}
               tagColors={tagColors}
               query={ui.query}
+              hasConflict={conflictIds.has(n.id)}
               onOpen={() => navigate(`/note/${n.id}`)}
             />
           ))

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error JS 模組
 import { createMockGitHub } from '../../mock-github/core.mjs';
-import { NoteDB } from '../db';
+import { NoteDB, db as appDb } from '../db';
+import { resolveConflict } from '../data/conflicts';
 import { parseNoteFile, serializeNoteFile } from '../lib/frontmatter';
 import type { Note } from '../types';
 import { runSync, type SyncOptions } from './engine';
@@ -13,8 +14,9 @@ type Mock = ReturnType<typeof createMockGitHub>;
 let mock: Mock;
 let dbCounter = 0;
 
-function device(name: string) {
-  const db = new NoteDB(`test-${name}-${++dbCounter}`);
+function device(name: string, useAppDb = false) {
+  // useAppDb：使用 App 共用的資料庫（資料層函式如 resolveConflict 用的是它）
+  const db = useAppDb ? appDb : new NoteDB(`test-${name}-${++dbCounter}`);
   const client = new GitHubClient({
     token: 'test-token',
     owner: 'me',
@@ -22,11 +24,7 @@ function device(name: string) {
     branch: 'main',
     apiBase: 'http://mock.local',
   });
-  const opts: SyncOptions = {
-    deviceName: name,
-    conflictSuffix: '(conflict)',
-    untitled: 'Untitled',
-  };
+  const opts: SyncOptions = { deviceName: name };
   return { db, client, sync: () => runSync(db, client, opts) };
 }
 
@@ -111,24 +109,63 @@ describe('sync engine', () => {
     expect((await a.db.notes.get('N1'))!.content).toBe('手機改的');
   });
 
-  it('creates a conflict copy instead of overwriting', async () => {
+  async function makeConflict() {
+    await appDb.delete();
+    await appDb.open();
     const a = device('mac');
-    const b = device('iphone');
-    await a.db.notes.add(makeNote({ id: 'N1', title: '週會' }));
+    const b = device('iphone', true);
+    await a.db.notes.add(makeNote({ id: 'N1', title: '週會', tags: ['會議'] }));
     await a.sync();
     await b.sync();
     await edit(a.db, 'N1', { content: '電腦版' });
-    await edit(b.db, 'N1', { content: '手機版' });
+    await edit(b.db, 'N1', { content: '手機版', tags: ['會議', '手機'] });
     await a.sync();
     const res = await b.sync();
-    expect(res.conflicts).toHaveLength(1);
-    const original = (await b.db.notes.get('N1'))!;
-    expect(original.content).toBe('電腦版');
-    const copy = (await b.db.notes.get(res.conflicts[0]))!;
+    return { a, b, res };
+  }
+
+  it('keeps the remote version and stores the local version as a conflict (no copy note)', async () => {
+    const { b, res } = await makeConflict();
+    expect(res.conflicts).toEqual(['N1']);
+    expect(await b.db.notes.count()).toBe(1);
+    expect((await b.db.notes.get('N1'))!.content).toBe('電腦版');
+    const conflicts = await b.db.conflicts.toArray();
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0].local.content).toBe('手機版');
+    expect(conflicts[0].local.tags).toEqual(['會議', '手機']);
+    // 沒有多出任何檔案
+    expect(mock.files().filter((f: string) => f.startsWith('notes/'))).toEqual(['notes/N1.md']);
+  });
+
+  it('resolves a conflict by keeping the remote version', async () => {
+    const { b } = await makeConflict();
+    const [c] = await b.db.conflicts.toArray();
+    await resolveConflict(c, 'remote', '(copy)');
+    expect(await b.db.conflicts.count()).toBe(0);
+    expect((await b.db.notes.get('N1'))!.content).toBe('電腦版');
+    expect((await b.db.notes.get('N1'))!.dirty).toBe(0);
+  });
+
+  it('resolves a conflict by keeping the local version and syncs it back', async () => {
+    const { a, b } = await makeConflict();
+    const [c] = await b.db.conflicts.toArray();
+    await resolveConflict(c, 'local', '(copy)');
+    await b.sync();
+    await a.sync();
+    const onA = (await a.db.notes.get('N1'))!;
+    expect(onA.content).toBe('手機版');
+    expect(onA.tags).toEqual(['會議', '手機']);
+    expect(await a.db.notes.count()).toBe(1);
+  });
+
+  it('resolves a conflict by keeping both versions', async () => {
+    const { a, b } = await makeConflict();
+    const [c] = await b.db.conflicts.toArray();
+    const copyId = await resolveConflict(c, 'both', '(iPhone)');
+    const copy = (await b.db.notes.get(copyId!))!;
+    expect(copy.title).toBe('週會 (iPhone)');
     expect(copy.content).toBe('手機版');
-    expect(copy.title).toBe('週會 (conflict)');
-    // 衝突副本也推上去了
-    expect(mock.files()).toContain(`notes/${copy.id}.md`);
+    await b.sync();
     await a.sync();
     expect(await a.db.notes.count()).toBe(2);
   });

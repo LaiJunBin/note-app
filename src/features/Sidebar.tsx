@@ -8,6 +8,7 @@ import {
   FileStack,
   Folder,
   FolderPlus,
+  GitCompareArrows,
   Inbox,
   Moon,
   MoreHorizontal,
@@ -49,6 +50,7 @@ import {
 } from '../components/ui';
 import { useAllNotes, useCategories, useMeta, useTags } from '../app/hooks';
 import { SyncStatus } from './SyncStatus';
+import { openConflict } from '../sync/controller';
 
 const NOTE_DND = 'application/x-note-id';
 const CAT_DND = 'application/x-category-id';
@@ -285,6 +287,7 @@ export function Sidebar() {
   const tags = useTags(notes);
   const meta = useMeta();
   const savedFilters = (meta?.savedFilters ?? []).filter((f) => !f.deleted);
+  const conflicts = useLiveQuery(() => db.conflicts.orderBy('id').toArray(), []) ?? [];
   const pendingCount = useLiveQuery(() => db.notes.where('dirty').equals(1).count(), []) ?? 0;
 
   const live = notes.filter((n) => !n.deleted && n.kind === 'note');
@@ -307,18 +310,20 @@ export function Sidebar() {
 
   return (
     <nav className="flex h-full flex-col bg-gray-50 dark:bg-gray-950" aria-label={t('nav.menu')}>
-      <div className="safe-top flex items-center justify-between px-4 pt-3 pb-2">
-        <div className="flex items-center gap-2">
-          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="h-7 w-7" />
-          <span className="font-semibold">Note APP</span>
+      <div className="safe-top">
+        <div className="mb-1 flex items-center justify-between px-4 pt-4 pb-3">
+          <div className="flex items-center gap-2.5 pl-0.5">
+            <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="h-8 w-8" />
+            <span className="text-[15px] font-semibold tracking-wide">Note APP</span>
+          </div>
+          <IconButton
+            label={t('common.close')}
+            className="md:hidden"
+            onClick={() => ui.set({ sidebarOpen: false })}
+          >
+            <X size={18} />
+          </IconButton>
         </div>
-        <IconButton
-          label={t('common.close')}
-          className="md:hidden"
-          onClick={() => ui.set({ sidebarOpen: false })}
-        >
-          <X size={18} />
-        </IconButton>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
@@ -365,6 +370,15 @@ export function Sidebar() {
           active={ui.view === 'trash'}
           onClick={() => ui.setView('trash')}
         />
+        {conflicts.length > 0 && (
+          <NavItem
+            testId="nav-conflicts"
+            icon={<GitCompareArrows size={16} className="text-amber-500" />}
+            label={t('conflict.nav')}
+            count={conflicts.length}
+            onClick={() => openConflict(conflicts[0].noteId)}
+          />
+        )}
 
         <SectionHeader
           title={t('nav.categories')}
@@ -524,7 +538,7 @@ export function Sidebar() {
         </div>
       </div>
 
-      <div className="safe-bottom border-t border-gray-200 px-2 py-2 dark:border-gray-800">
+      <div className="border-t border-gray-200 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] dark:border-gray-800">
         <SyncStatus pendingNotes={pendingCount} />
         <div className="mt-1 flex items-center gap-1">
           <IconButton

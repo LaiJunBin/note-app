@@ -15,7 +15,7 @@ export function Toasts() {
     error: <XCircle size={16} className="text-red-500" />,
   };
   return (
-    <div className="safe-bottom pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 p-4 sm:items-end">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-end">
       {toasts.map((t) => (
         <div
           key={t.id}

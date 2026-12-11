@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Asset, MetaRow, Note, SyncStateRow } from '../types';
+import type { Asset, ConflictRow, MetaRow, Note, SyncStateRow } from '../types';
 
 export interface SettingRow {
   key: string;
@@ -17,6 +17,7 @@ export class NoteDB extends Dexie {
   sync!: EntityTable<SyncStateRow, 'key'>;
   settings!: EntityTable<SettingRow, 'key'>;
   pendingDeletes!: EntityTable<PendingDelete, 'path'>;
+  conflicts!: EntityTable<ConflictRow, 'id'>;
 
   constructor(name = 'note-app') {
     super(name);
@@ -27,6 +28,10 @@ export class NoteDB extends Dexie {
       sync: 'key',
       settings: 'key',
       pendingDeletes: 'path',
+    });
+    // v2：同步衝突改成讓使用者選擇，不再自動建立衝突副本
+    this.version(2).stores({
+      conflicts: 'id, noteId',
     });
   }
 }

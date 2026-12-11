@@ -193,7 +193,7 @@ test('分類、標籤、顏色、篩選與中文全文檢索', async ({ page }) 
   await expect(page.getByTestId('note-item').first()).toContainText('京都旅行');
 });
 
-test('GitHub 同步：兩台裝置、編輯、衝突副本、版本歷史', async ({ page, browser }) => {
+test('GitHub 同步：兩台裝置、編輯、衝突比較與選擇、版本歷史', async ({ page, browser }) => {
   await newNote(page);
   await page.getByTestId('title-input').fill('同步測試');
   await typeInEditor(page, '第一版內容\n');
@@ -249,17 +249,61 @@ test('GitHub 同步：兩台裝置、編輯、衝突副本、版本歷史', asyn
   await waitSynced(page);
   await page2.getByTestId('sync-status').click();
   await waitSynced(page2);
-  await expect(page2.getByText('已另存為「衝突副本」')).toBeVisible();
-  await expect(page2.getByTestId('note-item').filter({ hasText: '衝突副本' })).toHaveCount(1);
+  // 不會自動建立副本：手機上提示衝突、筆記標上衝突，內容先顯示 GitHub 上的版本
+  await expect(page2.getByText('請選擇要保留的版本').first()).toBeVisible();
+  await expect(page2.getByTestId('note-item')).toHaveCount(1);
+  await expect(page2.getByTestId('conflict-badge')).toHaveCount(1);
+  await expect(page2.getByTestId('conflict-banner')).toBeVisible();
+  await expect(page2.getByTestId('editor')).toContainText('電腦版修改');
+
+  // 類似 git diff 的比較：− GitHub 上的版本、+ 這台裝置的版本
+  await page2.getByTestId('open-conflict').click();
+  const diff = page2.getByTestId('conflict-diff');
+  await expect(diff).toContainText('電腦版修改');
+  await expect(diff).toContainText('手機版修改');
+  await expect(diff.locator('div', { hasText: '手機版修改' }).last()).toContainText('+');
+
+  // 選「保留這台裝置的版本」→ 同步後兩台都是手機版
+  await page2.getByTestId('keep-local').click();
+  await expect(page2.getByTestId('conflict-dialog')).toBeHidden();
+  await expect(page2.getByTestId('conflict-badge')).toHaveCount(0);
+  await expect(page2.getByTestId('editor')).toContainText('手機版修改');
+  await expect(page2.getByTestId('editor')).not.toContainText('電腦版修改');
+  await page2.getByTestId('sync-status').click();
+  await waitSynced(page2);
   await page.getByTestId('sync-status').click();
   await waitSynced(page);
-  await expect(page.getByTestId('note-item').filter({ hasText: '衝突副本' })).toHaveCount(1);
+  await expect(page.getByTestId('editor')).toContainText('手機版修改');
+  await expect(page.getByTestId('note-item')).toHaveCount(1);
+
+  // 再製造一次衝突，這次選「兩份都保留」
+  await page.getByTestId('editor').click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.insertText('\n電腦第二次修改');
+  await page2.getByTestId('editor').click();
+  await page2.keyboard.press('ControlOrMeta+End');
+  await page2.keyboard.insertText('\n手機第二次修改');
+  await page.waitForTimeout(900);
+  await page2.waitForTimeout(900);
+  await page.getByTestId('sync-status').click();
+  await waitSynced(page);
+  await page2.getByTestId('sync-status').click();
+  await waitSynced(page2);
+  await page2.getByTestId('nav-conflicts').click();
+  await page2.getByTestId('keep-both').click();
+  await expect(page2.getByTestId('note-item')).toHaveCount(2);
+  await expect(page2.getByTestId('note-item').filter({ hasText: '的版本' })).toHaveCount(1);
+  await page2.getByTestId('sync-status').click();
+  await waitSynced(page2);
+  await page.getByTestId('sync-status').click();
+  await waitSynced(page);
+  await expect(page.getByTestId('note-item')).toHaveCount(2);
 
   // 版本歷史 + 還原
   await page
     .getByTestId('note-item')
     .filter({ hasText: '同步測試' })
-    .filter({ hasNotText: '衝突' })
+    .filter({ hasNotText: '的版本' })
     .click();
   await page.getByTestId('note-menu').click();
   await page.getByRole('button', { name: '版本歷史' }).click();

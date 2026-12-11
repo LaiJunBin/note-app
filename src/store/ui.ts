@@ -18,6 +18,7 @@ interface UIState {
   paletteOpen: boolean;
   settingsOpen: boolean;
   historyNoteId: string | null;
+  conflictNoteId: string | null;
   activeSavedFilter: string | null;
   calendarField: 'created' | 'updated';
   setView: (v: View) => void;
@@ -46,6 +47,7 @@ export const useUI = create<UIState>()(
       paletteOpen: false,
       settingsOpen: false,
       historyNoteId: null,
+      conflictNoteId: null,
       activeSavedFilter: null,
       calendarField: 'updated',
       setView: (view) => set({ view, sidebarOpen: false }),
