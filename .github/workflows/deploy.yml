@@ -54,13 +54,17 @@ jobs:
           cache: npm
       - run: npm ci
       - id: pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
       # 子路徑由 GitHub 提供：fork、改 repo 名稱、自訂網域都會自動正確
       - run: npm run build
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
-      - uses: actions/upload-pages-artifact@v4
+      # 每次嘗試用不同的名稱，重跑（Re-run）時才不會有多份同名的 artifact
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+          name: github-pages-${{ github.run_attempt }}
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
