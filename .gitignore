@@ -1,0 +1,28 @@
+node_modules
+dist
+dev-dist
+*.local
+.DS_Store
+test-results
+playwright-report
+demo-videos
+.vite
+.env
+.env.*
+
+# 記錄檔 / 測試輸出
+*.log
+npm-debug.log*
+coverage
+blob-report
+playwright/.cache
+
+# 編輯器與系統
+.idea
+.vscode/*
+!.vscode/extensions.json
+Thumbs.db
+
+# 預防誤 commit 憑證
+*.pem
+*.key

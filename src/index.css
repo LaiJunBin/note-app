@@ -1,0 +1,256 @@
+@import 'tailwindcss';
+@import 'katex/dist/katex.min.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang TC', 'Noto Sans TC',
+    'Microsoft JhengHei', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+:root {
+  color-scheme: light;
+  --hl-keyword: #cf222e;
+  --hl-string: #0a3069;
+  --hl-number: #0550ae;
+  --hl-comment: #6e7781;
+  --hl-title: #8250df;
+  --hl-attr: #116329;
+  --hl-built: #953800;
+}
+:root.dark {
+  color-scheme: dark;
+  --hl-keyword: #ff7b72;
+  --hl-string: #a5d6ff;
+  --hl-number: #79c0ff;
+  --hl-comment: #8b949e;
+  --hl-title: #d2a8ff;
+  --hl-attr: #7ee787;
+  --hl-built: #ffa657;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  @apply bg-white text-gray-900 antialiased dark:bg-gray-900 dark:text-gray-100;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* 搜尋框用自己的清除按鈕 */
+input[type='search']::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* 筆記列表：大量項目時只繪製可見的部分 */
+.note-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 84px;
+}
+
+/* ───────────── CodeMirror ───────────── */
+.cm-editor {
+  height: 100%;
+  font-size: 15px;
+}
+.cm-editor.cm-focused {
+  outline: none;
+}
+.cm-scroller {
+  font-family: var(--font-mono);
+  line-height: 1.65;
+}
+.cm-content {
+  padding: 16px 0 50vh;
+}
+.cm-line {
+  padding: 0 16px;
+}
+
+/* ───────────── Markdown 預覽 ───────────── */
+.markdown-body {
+  @apply leading-7 break-words;
+  font-size: 15px;
+}
+.markdown-body > :first-child {
+  margin-top: 0;
+}
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  @apply mt-6 mb-3 font-semibold leading-tight;
+}
+.markdown-body h1 {
+  @apply border-b border-gray-200 pb-2 text-[1.8em] dark:border-gray-700;
+}
+.markdown-body h2 {
+  @apply border-b border-gray-200 pb-1.5 text-[1.45em] dark:border-gray-700;
+}
+.markdown-body h3 {
+  @apply text-[1.2em];
+}
+.markdown-body p,
+.markdown-body ul,
+.markdown-body ol,
+.markdown-body blockquote,
+.markdown-body pre,
+.markdown-body table,
+.markdown-body .mermaid-block,
+.markdown-body .katex-display {
+  @apply my-3;
+}
+.markdown-body ul {
+  @apply list-disc pl-6;
+}
+.markdown-body ol {
+  @apply list-decimal pl-6;
+}
+.markdown-body li > ul,
+.markdown-body li > ol {
+  @apply my-1;
+}
+.markdown-body .task-list-item {
+  @apply list-none;
+}
+.markdown-body .task-list-item-checkbox {
+  @apply mr-1.5 -ml-5 h-4 w-4 cursor-pointer align-[-2px] accent-indigo-600;
+}
+.markdown-body a {
+  @apply text-indigo-600 underline-offset-2 hover:underline dark:text-indigo-400;
+}
+.markdown-body a.wikilink {
+  @apply rounded bg-indigo-50 px-1 no-underline dark:bg-indigo-950;
+}
+.markdown-body blockquote {
+  @apply border-l-4 border-gray-300 pl-4 text-gray-600 dark:border-gray-600 dark:text-gray-400;
+}
+.markdown-body code {
+  @apply rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[0.88em] dark:bg-gray-800;
+}
+.markdown-body pre {
+  @apply overflow-x-auto rounded-lg bg-gray-50 p-4 text-[13px] leading-6 dark:bg-gray-800/70;
+}
+.markdown-body pre code {
+  @apply bg-transparent p-0 text-inherit;
+}
+.markdown-body table {
+  @apply block w-max max-w-full overflow-x-auto border-collapse;
+}
+.markdown-body th,
+.markdown-body td {
+  @apply border border-gray-300 px-3 py-1.5 dark:border-gray-600;
+}
+.markdown-body th {
+  @apply bg-gray-50 font-semibold dark:bg-gray-800;
+}
+.markdown-body img {
+  @apply my-2 inline-block max-w-full rounded-md;
+}
+.markdown-body img:not([src]),
+.markdown-body img[src=''] {
+  @apply h-24 w-40 animate-pulse bg-gray-200 dark:bg-gray-700;
+}
+.markdown-body hr {
+  @apply my-6 border-gray-200 dark:border-gray-700;
+}
+.markdown-body .footnotes {
+  @apply mt-8 border-t border-gray-200 pt-4 text-sm dark:border-gray-700;
+}
+.markdown-body .mermaid-block {
+  @apply overflow-x-auto text-center;
+}
+.markdown-body .mermaid-block > pre {
+  @apply text-left opacity-60;
+}
+.markdown-body .mermaid-error {
+  @apply text-red-600;
+}
+.markdown-body mark {
+  @apply rounded bg-yellow-200 px-0.5 dark:bg-yellow-700/60 dark:text-white;
+}
+
+/* highlight.js（淺色 / 深色共用變數） */
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-meta .hljs-keyword,
+.hljs-doctag,
+.hljs-template-tag,
+.hljs-type {
+  color: var(--hl-keyword);
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-meta .hljs-string {
+  color: var(--hl-string);
+}
+.hljs-number,
+.hljs-literal,
+.hljs-variable,
+.hljs-attr,
+.hljs-selector-attr {
+  color: var(--hl-number);
+}
+.hljs-comment,
+.hljs-quote {
+  color: var(--hl-comment);
+  font-style: italic;
+}
+.hljs-title,
+.hljs-section,
+.hljs-title.function_ {
+  color: var(--hl-title);
+}
+.hljs-name,
+.hljs-tag,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-symbol,
+.hljs-bullet {
+  color: var(--hl-attr);
+}
+.hljs-built_in,
+.hljs-params,
+.hljs-meta {
+  color: var(--hl-built);
+}
+.hljs-addition {
+  color: var(--hl-attr);
+}
+.hljs-deletion {
+  color: var(--hl-keyword);
+}
+
+/* ───────────── 列印 / 存成 PDF ───────────── */
+#print-root {
+  display: none;
+}
+@media print {
+  html,
+  body {
+    height: auto;
+    background: white !important;
+    color: black !important;
+  }
+  #root {
+    display: none !important;
+  }
+  #print-root {
+    display: block;
+    padding: 0;
+  }
+}
